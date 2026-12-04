@@ -9,6 +9,7 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 
 class Config:
     """Configuración base compartida por todos los entornos."""
+
     SECRET_KEY = os.environ.get("SECRET_KEY", "clave-secreta-desarrollo-autotech")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
@@ -20,6 +21,7 @@ class Config:
 
 class DevelopmentConfig(Config):
     """Configuración para el entorno de desarrollo local con MySQL."""
+
     DEBUG = True
     # Por defecto usa MySQL local. Si no tienes contraseña: root:@localhost
     SQLALCHEMY_DATABASE_URI = os.environ.get(
@@ -30,6 +32,7 @@ class DevelopmentConfig(Config):
 
 class TestingConfig(Config):
     """Configuración para el entorno de pruebas automatizadas."""
+
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     SQLALCHEMY_ENGINE_OPTIONS = {}
@@ -38,6 +41,7 @@ class TestingConfig(Config):
 
 class ProductionConfig(Config):
     """Configuración para el entorno de producción con MySQL."""
+
     DEBUG = False
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL")
 
