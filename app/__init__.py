@@ -41,7 +41,7 @@ def create_app(config_name=None):
         config_name = os.environ.get("FLASK_ENV", "development")
     app.config.from_object(config_by_name.get(config_name, config_by_name["default"]))
 
-    # Sobrescribir con variables de entorno si están definidas (excepto cuando se pide 'testing' explícito)
+    # Sobrescribir con variables de entorno si existen (salvo en 'testing')
     if config_name != "testing":
         if os.environ.get("DATABASE_URL"):
             app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
