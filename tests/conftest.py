@@ -3,6 +3,7 @@ Configuración compartida de Pytest para el Backend Autotech 3D.
 """
 
 import pytest
+
 from app import create_app
 from app.models import db
 from app.seed import seed_database

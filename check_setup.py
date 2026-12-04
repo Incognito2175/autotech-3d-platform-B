@@ -3,8 +3,8 @@ Script para verificar que el proyecto funciona correctamente.
 Ejecutar con: python check_setup.py (desde la carpeta backend/)
 """
 
-import sys
 import os
+import sys
 
 print("=" * 60)
 print("  AutoTech 3D — Verificación de configuración")
@@ -42,6 +42,7 @@ else:
     print("  ⚠️  No existe .env — Copiando desde .env.example...")
     if os.path.exists(".env.example"):
         import shutil
+
         shutil.copy(".env.example", ".env")
         print("  ✅ .env creado automáticamente")
     else:
@@ -51,7 +52,7 @@ else:
 print("\n🗄️  Base de Datos:")
 try:
     from app import create_app
-    from app.models import db, Categoria
+    from app.models import Categoria, db
 
     app = create_app()
     with app.app_context():

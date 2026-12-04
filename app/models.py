@@ -6,6 +6,7 @@ categorías, piezas, guías de reparación, pasos y relaciones de acople.
 """
 
 from datetime import datetime, timezone
+
 from flask_sqlalchemy import SQLAlchemy
 
 # Instancia global de SQLAlchemy, inicializada en la fábrica de la aplicación
@@ -21,9 +22,7 @@ class Categoria(db.Model):
     nombre = db.Column(db.String(100), nullable=False, unique=True)
     descripcion = db.Column(db.Text, nullable=True)
     icono = db.Column(db.String(50), nullable=True)
-    created_at = db.Column(
-        db.DateTime, default=lambda: datetime.now(timezone.utc)
-    )
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     piezas = db.relationship("Pieza", backref="categoria", lazy="dynamic")
 
@@ -33,9 +32,7 @@ class Categoria(db.Model):
             "nombre": self.nombre,
             "descripcion": self.descripcion,
             "icono": self.icono,
-            "created_at": (
-                self.created_at.isoformat() if self.created_at else None
-            ),
+            "created_at": (self.created_at.isoformat() if self.created_at else None),
         }
 
     def __repr__(self):
@@ -51,14 +48,10 @@ class Pieza(db.Model):
     nombre = db.Column(db.String(150), nullable=False)
     descripcion = db.Column(db.Text, nullable=True)
     funcion = db.Column(db.Text, nullable=True)
-    categoria_id = db.Column(
-        db.Integer, db.ForeignKey("categorias.id"), nullable=False
-    )
+    categoria_id = db.Column(db.Integer, db.ForeignKey("categorias.id"), nullable=False)
     imagen_url = db.Column(db.String(500), nullable=True)
     modelo_3d_url = db.Column(db.String(500), nullable=True)
-    created_at = db.Column(
-        db.DateTime, default=lambda: datetime.now(timezone.utc)
-    )
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     guias = db.relationship("GuiaReparacion", backref="pieza", lazy="dynamic")
     relaciones_origen = db.relationship(
@@ -81,14 +74,10 @@ class Pieza(db.Model):
             "descripcion": self.descripcion,
             "funcion": self.funcion,
             "categoria_id": self.categoria_id,
-            "categoria_nombre": (
-                self.categoria.nombre if self.categoria else None
-            ),
+            "categoria_nombre": (self.categoria.nombre if self.categoria else None),
             "imagen_url": self.imagen_url,
             "modelo_3d_url": self.modelo_3d_url,
-            "created_at": (
-                self.created_at.isoformat() if self.created_at else None
-            ),
+            "created_at": (self.created_at.isoformat() if self.created_at else None),
         }
         if incluir_relaciones:
             datos["relaciones"] = [
@@ -110,12 +99,8 @@ class GuiaReparacion(db.Model):
     descripcion = db.Column(db.Text, nullable=True)
     dificultad = db.Column(db.String(20), nullable=False, default="medio")
     tiempo_estimado = db.Column(db.String(50), nullable=True)
-    pieza_id = db.Column(
-        db.Integer, db.ForeignKey("piezas.id"), nullable=False
-    )
-    created_at = db.Column(
-        db.DateTime, default=lambda: datetime.now(timezone.utc)
-    )
+    pieza_id = db.Column(db.Integer, db.ForeignKey("piezas.id"), nullable=False)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     pasos = db.relationship(
         "PasoGuia",
@@ -133,9 +118,7 @@ class GuiaReparacion(db.Model):
             "tiempo_estimado": self.tiempo_estimado,
             "pieza_id": self.pieza_id,
             "pieza_nombre": self.pieza.nombre if self.pieza else None,
-            "created_at": (
-                self.created_at.isoformat() if self.created_at else None
-            ),
+            "created_at": (self.created_at.isoformat() if self.created_at else None),
         }
         if incluir_pasos:
             datos["pasos"] = [p.to_dict() for p in self.pasos.all()]
@@ -181,12 +164,8 @@ class RelacionAcople(db.Model):
     __tablename__ = "relaciones_acople"
 
     id = db.Column(db.Integer, primary_key=True)
-    pieza_origen_id = db.Column(
-        db.Integer, db.ForeignKey("piezas.id"), nullable=False
-    )
-    pieza_destino_id = db.Column(
-        db.Integer, db.ForeignKey("piezas.id"), nullable=False
-    )
+    pieza_origen_id = db.Column(db.Integer, db.ForeignKey("piezas.id"), nullable=False)
+    pieza_destino_id = db.Column(db.Integer, db.ForeignKey("piezas.id"), nullable=False)
     tipo_relacion = db.Column(db.String(30), nullable=False)
     descripcion = db.Column(db.Text, nullable=True)
 
