@@ -6,9 +6,10 @@ El backend sirve JSON puro (API REST) y permite peticiones CORS desde el fronten
 """
 
 import os
+
 from flask import Flask, jsonify
-from flask_migrate import Migrate
 from flask_cors import CORS
+from flask_migrate import Migrate
 from sqlalchemy import text
 
 from app.config import config_by_name
@@ -30,6 +31,7 @@ def create_app(config_name=None):
     # Cargar .env antes de leer variables de configuración si python-dotenv está disponible
     try:
         from dotenv import load_dotenv
+
         load_dotenv()
     except ImportError:
         pass
@@ -39,7 +41,7 @@ def create_app(config_name=None):
         config_name = os.environ.get("FLASK_ENV", "development")
     app.config.from_object(config_by_name.get(config_name, config_by_name["default"]))
 
-    # Sobrescribir con variables de entorno si están definidas (excepto cuando se pide 'testing' explícito)
+    # Sobrescribir con variables de entorno si existen (salvo en 'testing')
     if config_name != "testing":
         if os.environ.get("DATABASE_URL"):
             app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
@@ -84,30 +86,40 @@ def create_app(config_name=None):
     @app.route("/")
     def root():
         """Mensaje de bienvenida en la raíz para pruebas rápidas en Postman/navegador."""
-        return jsonify({
-            "status": "ok",
-            "app": "Autotech 3D API",
-            "version": "1.0.0",
-            "message": "Conectado correctamente al Backend de Autotech 3D Platform",
-            "endpoints": {
-                "health": "/api/health",
-                "categorias": "/api/categorias",
-                "piezas": "/api/piezas",
-                "guias": "/api/guias",
-                "relaciones": "/api/relaciones/<pieza_id>",
-            },
-        }), 200
+        return (
+            jsonify(
+                {
+                    "status": "ok",
+                    "app": "Autotech 3D API",
+                    "version": "1.0.0",
+                    "message": "Conectado correctamente al Backend de Autotech 3D Platform",
+                    "endpoints": {
+                        "health": "/api/health",
+                        "categorias": "/api/categorias",
+                        "piezas": "/api/piezas",
+                        "guias": "/api/guias",
+                        "relaciones": "/api/relaciones/<pieza_id>",
+                    },
+                }
+            ),
+            200,
+        )
 
     @app.route("/health")
     def health_root():
         """Alias de monitoreo en /health (compatible con CI/CD y Nginx)."""
         db.session.execute(text("SELECT 1"))
-        return jsonify({
-            "status": "ok",
-            "app": "Autotech 3D API",
-            "database": "connected",
-            "message": "Conexión establecida correctamente con la aplicación",
-        }), 200
+        return (
+            jsonify(
+                {
+                    "status": "ok",
+                    "app": "Autotech 3D API",
+                    "database": "connected",
+                    "message": "Conexión establecida correctamente con la aplicación",
+                }
+            ),
+            200,
+        )
 
     # -------------------------------------------------------------------------
     # Manejadores de error globales — siempre devuelven JSON
@@ -131,6 +143,7 @@ def create_app(config_name=None):
     def seed_command():
         """Poblar la base de datos con datos de ejemplo."""
         from app.seed import seed_database
+
         seed_database()
         print("Datos de semilla insertados correctamente.")
 
@@ -139,6 +152,7 @@ def create_app(config_name=None):
         """Crear tablas si no existen e insertar datos de semilla si la BD está vacía."""
         db.create_all()
         from app.seed import seed_database
+
         seed_database()
         print("Base de datos lista.")
 
@@ -147,7 +161,8 @@ def create_app(config_name=None):
         """Verificar conexión a la base de datos."""
         try:
             db.session.execute(text("SELECT 1"))
-            from app.models import Categoria, Pieza, GuiaReparacion
+            from app.models import Categoria, GuiaReparacion, Pieza
+
             print("Conexión a la base de datos exitosa")
             print(f"   Categorías : {Categoria.query.count()}")
             print(f"   Piezas     : {Pieza.query.count()}")

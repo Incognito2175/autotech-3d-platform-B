@@ -24,6 +24,7 @@ api = Blueprint("api", __name__, url_prefix="/api")
 # Health check — verificación de conexión en Postman y Frontend
 # =============================================================================
 
+
 @api.route("/health", methods=["GET"])
 def health():
     """
@@ -31,18 +32,24 @@ def health():
     GET /api/health
     """
     db.session.execute(text("SELECT 1"))
-    return jsonify({
-        "status": "ok",
-        "app": "Autotech 3D API",
-        "version": "1.0.0",
-        "database": "connected",
-        "message": "Conexión establecida correctamente con la aplicación",
-    }), 200
+    return (
+        jsonify(
+            {
+                "status": "ok",
+                "app": "Autotech 3D API",
+                "version": "1.0.0",
+                "database": "connected",
+                "message": "Conexión establecida correctamente con la aplicación",
+            }
+        ),
+        200,
+    )
 
 
 # =============================================================================
 # Categorías
 # =============================================================================
+
 
 @api.route("/categorias", methods=["GET"])
 def listar_categorias():
@@ -105,6 +112,7 @@ def eliminar_categoria(id):
 # Piezas
 # =============================================================================
 
+
 @api.route("/piezas", methods=["GET"])
 def listar_piezas():
     """
@@ -142,9 +150,7 @@ def obtener_pieza(id):
     """
     pieza = db.get_or_404(Pieza, id)
     incluir_param = request.args.get("incluir_relaciones")
-    incluir = (
-        True if incluir_param is None else incluir_param.lower() == "true"
-    )
+    incluir = True if incluir_param is None else incluir_param.lower() == "true"
     return jsonify(pieza.to_dict(incluir_relaciones=incluir)), 200
 
 
@@ -206,6 +212,7 @@ def eliminar_pieza(id):
 # =============================================================================
 # Guías de Reparación
 # =============================================================================
+
 
 @api.route("/guias", methods=["GET"])
 def listar_guias():
@@ -293,6 +300,7 @@ def eliminar_guia(id):
 # Relaciones de Acople
 # =============================================================================
 
+
 @api.route("/relaciones/<int:pieza_id>", methods=["GET"])
 def obtener_relaciones(pieza_id):
     """Obtener todas las relaciones de ensamblaje de una pieza."""
@@ -313,10 +321,16 @@ def crear_relacion():
 
     tipos_validos = ["conecta_con", "se_ensambla_en", "requiere"]
     if data.get("tipo_relacion") not in tipos_validos:
-        return jsonify({"error": f"tipo_relacion debe ser uno de: {tipos_validos}"}), 400
+        return (
+            jsonify({"error": f"tipo_relacion debe ser uno de: {tipos_validos}"}),
+            400,
+        )
 
     if not data.get("pieza_origen_id") or not data.get("pieza_destino_id"):
-        return jsonify({"error": "pieza_origen_id y pieza_destino_id son obligatorios"}), 400
+        return (
+            jsonify({"error": "pieza_origen_id y pieza_destino_id son obligatorios"}),
+            400,
+        )
 
     relacion = RelacionAcople(
         pieza_origen_id=data["pieza_origen_id"],
