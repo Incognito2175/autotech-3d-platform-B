@@ -1,6 +1,6 @@
 # 🚗 AutoTech 3D Platform
 
-Plataforma web de ingeniería y consulta técnica automotriz separada en **Backend (Flask API REST)** y **Frontend (React + Vite + Three.js)**, conectada a **MySQL**.
+Plataforma web de ingeniería y consulta técnica automotriz separada en **Backend (Flask API REST)** y **Frontend (React + Vite + Three.js)**, conectada a **MySQL**
 
 ---
 
