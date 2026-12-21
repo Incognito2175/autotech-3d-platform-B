@@ -1,76 +1,51 @@
-# 🚗 AutoTech 3D Platform
+# AutoTech 3D Backend
 
-Plataforma web de ingeniería y consulta técnica automotriz separada en **Backend (Flask API REST)** y **Frontend (React + Vite + Three.js)**, conectada a **MySQL**
+API de ingeniería y consulta técnica automotriz con **Flask**, **SQLAlchemy** y **MySQL**. El frontend React/Three.js se mantiene en un repositorio independiente.
 
 ---
 
-## 🌟 Funcionalidades Principales
+## Funcionalidades de la API
 
-1. **Visor 3D Interactivo (`/visor3d`)**:
-   - Modelado procedural WebGL con **Three.js**: Bloque de Motor (4 Cilindros), Pistón y Biela Forjada, Bujía de Encendido Iridio, Disco de Freno Ventilado, Alternador Trifásico 12V 120A, Engranaje Helicoidal de Transmisión y Amortiguador MacPherson con Resorte.
-   - Simulación de **desensamblaje / ensamblaje** (vista explotada), rotación automática y modo malla (Wireframe).
-   - Selección interactiva con **Raycasting** + vínculo con fichas técnicas y guías en MySQL.
-
-2. **Catálogo Técnico de Componentes (`/catalogo`)**:
-   - Búsqueda instantánea y filtros por categoría desde MySQL.
-   - Modal de vista rápida, ficha completa con relaciones de acople y creación de nuevas piezas (`POST /api/piezas`).
-
-3. **Guías y Procedimientos de Reparación (`/guias`)**:
-   - Manuales técnicos paso a paso con barra de progreso interactiva, advertencias de seguridad y enlace directo al modelo 3D.
-
-4. **API REST JSON (`/api/...`)**:
-   - Endpoints para monitoreo (`/`, `/health`, `/api/health`), categorías, piezas, guías y relaciones de acople.
-   - Todas las respuestas incluyen las cabeceras `X-App-Name: Autotech-3D-Platform` y `X-App-Status: Connected`.
+- API REST JSON para categorías, piezas, guías de reparación y relaciones de acople.
+- Persistencia MySQL con modelos SQLAlchemy, migraciones Alembic y datos de ejemplo.
+- Endpoints de salud (`/`, `/health`, `/api/health`) y cabeceras identificadoras en las respuestas.
 
 ---
 
 ## 🏗️ Estructura del Proyecto
 
 ```text
-autotech-3d-platform/
-├── backend/                     ← API REST en Flask (Python + SQLAlchemy + MySQL)
-│   ├── app/
-│   │   ├── __init__.py          ← Fábrica Flask, CORS, /, /health y CLI
-│   │   ├── config.py            ← Configuración dev/test/prod
-│   │   ├── models.py            ← Modelos SQLAlchemy
-│   │   ├── routes.py            ← Endpoints /api/*
-│   │   └── seed.py              ← Datos iniciales del dominio automotriz
-│   ├── migrations/              ← Migraciones Alembic (Flask-Migrate)
-│   ├── tests/                   ← Pruebas unitarias y de integración (pytest)
-│   ├── .env.example
-│   ├── requirements.txt
-│   └── wsgi.py
-└── frontend/                    ← Aplicación Web en React + Vite + Three.js
-    ├── src/
-    │   ├── api.js               ← Cliente HTTP hacia el backend
-    │   ├── components/          ← Navbar, Footer, ApiStatus
-    │   └── pages/               ← Inicio, Catalogo, DetallePieza, Visor3D, Guias, DetalleGuia
-    ├── vite.config.js           ← Proxy /api -> http://localhost:5000
-    ├── .env.example
-    └── package.json
+autotech-3d-platform-B/
+├── app/                         ← API Flask, configuración, modelos y rutas
+├── migrations/                  ← Migraciones Alembic (Flask-Migrate)
+├── tests/                       ← Pruebas unitarias y de integración (pytest)
+├── .github/workflows/           ← Provisionamiento y CI/CD a EC2
+├── .env.example
+├── requirements.txt
+└── wsgi.py
 ```
 
 ---
 
 ## 💻 Ejecución Local en Desarrollo
 
-### 1. Backend (Flask API)
+### Backend (Flask API)
 
 ```bash
-cd backend
-python -m venv venv
+cd autotech-3d-platform-B
+python -m venv .venv
 
 # Activar entorno virtual:
 # En Git Bash (Windows):
-source venv/Scripts/activate
+source .venv/Scripts/activate
 # En PowerShell (Windows):
-.\venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 
 pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edita `backend/.env` con tus credenciales de MySQL:
+Edita `.env` con tus credenciales de MySQL:
 ```env
 DATABASE_URL=mysql+pymysql://root:TU_CONTRASEÑA@localhost:3306/autotech_db
 ```
@@ -83,18 +58,11 @@ flask check-db
 flask run --port 5000
 ```
 
-### 2. Frontend (React + Vite + Three.js)
+### Frontend y despliegue
 
-Abre **otra terminal**:
+El frontend React/Vite está en el repositorio independiente `autotech-3d-platform-F` y se despliega en Vercel. El frontend consume `/api/*` mediante un proxy de Vercel; configura `API_ORIGIN` como variable de entorno de Vercel (sin prefijo `VITE_`), con el backend de producción en Production y el de staging en Preview para la rama `develop`.
 
-```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
-
-Abre en tu navegador: **`http://localhost:5173`**
+En cada GitHub Environment (`staging` y `production`), configura la variable `CORS_ORIGINS` con los orígenes permitidos, separados por comas. No es un secreto.
 
 ---
 

@@ -1,6 +1,6 @@
 """
 Script para verificar que el proyecto funciona correctamente.
-Ejecutar con: python check_setup.py (desde la carpeta backend/)
+Ejecutar con: python check_setup.py (desde la raíz de este repositorio).
 """
 
 import os

@@ -12,7 +12,7 @@ from flask_cors import CORS
 from flask_migrate import Migrate
 from sqlalchemy import text
 
-from app.config import config_by_name
+from app.config import config_by_name, parse_cors_origins
 from app.models import db
 from app.routes import api
 
@@ -47,19 +47,17 @@ def create_app(config_name=None):
             app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
         if os.environ.get("SECRET_KEY"):
             app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
-        if os.environ.get("CORS_ORIGINS"):
-            app.config["CORS_ORIGINS"] = [
-                o.strip() for o in os.environ["CORS_ORIGINS"].split(",") if o.strip()
-            ]
+        if "CORS_ORIGINS" in os.environ:
+            app.config["CORS_ORIGINS"] = parse_cors_origins(os.environ["CORS_ORIGINS"])
 
     # -------------------------------------------------------------------------
-    # CORS: permite que el frontend React consuma la API desde otro puerto/origen
+    # CORS: permite desarrollo local y clientes externos autorizados.
     # -------------------------------------------------------------------------
     CORS(
         app,
         resources={
-            r"/api/*": {"origins": app.config.get("CORS_ORIGINS", "*")},
-            r"/health": {"origins": app.config.get("CORS_ORIGINS", "*")},
+            r"/api/*": {"origins": app.config["CORS_ORIGINS"]},
+            r"/health": {"origins": app.config["CORS_ORIGINS"]},
         },
         supports_credentials=True,
     )
