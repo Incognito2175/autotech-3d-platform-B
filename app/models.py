@@ -66,6 +66,12 @@ class Pieza(db.Model):
         backref="pieza_destino",
         lazy="dynamic",
     )
+    compatibilidades = db.relationship(
+        "CompatibilidadPieza",
+        backref="pieza",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
 
     def to_dict(self, incluir_relaciones=False):
         datos = {
@@ -83,6 +89,9 @@ class Pieza(db.Model):
             datos["relaciones"] = [
                 r.to_dict() for r in self.relaciones_origen.all()
             ] + [r.to_dict() for r in self.relaciones_destino.all()]
+            datos["compatibilidades"] = [
+                c.to_dict() for c in self.compatibilidades.all()
+            ]
         return datos
 
     def __repr__(self):
@@ -186,3 +195,217 @@ class RelacionAcople(db.Model):
 
     def __repr__(self):
         return f"<RelacionAcople {self.pieza_origen_id} -> {self.pieza_destino_id}>"
+
+
+class Marca(db.Model):
+    """Modelo que representa una marca o fabricante automotriz."""
+
+    __tablename__ = "marcas"
+
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(100), nullable=False, unique=True)
+    pais_origen = db.Column(db.String(80), nullable=True)
+    logo_url = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    modelos = db.relationship("ModeloVehiculo", backref="marca", lazy="dynamic")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "nombre": self.nombre,
+            "pais_origen": self.pais_origen,
+            "logo_url": self.logo_url,
+            "modelos_count": self.modelos.count(),
+            "created_at": (self.created_at.isoformat() if self.created_at else None),
+        }
+
+    def __repr__(self):
+        return f"<Marca {self.nombre}>"
+
+
+class TipoVehiculo(db.Model):
+    """Modelo que clasifica vehículos (coche, camioneta, bus, tráiler, etc.)."""
+
+    __tablename__ = "tipos_vehiculo"
+
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(80), nullable=False, unique=True)
+    slug = db.Column(db.String(80), nullable=False, unique=True)
+    descripcion = db.Column(db.Text, nullable=True)
+    ejes_tipicos = db.Column(db.Integer, nullable=True)
+    icono = db.Column(db.String(50), nullable=True)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    modelos = db.relationship("ModeloVehiculo", backref="tipo_vehiculo", lazy="dynamic")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "nombre": self.nombre,
+            "slug": self.slug,
+            "descripcion": self.descripcion,
+            "ejes_tipicos": self.ejes_tipicos,
+            "icono": self.icono,
+            "modelos_count": self.modelos.count(),
+            "created_at": (self.created_at.isoformat() if self.created_at else None),
+        }
+
+    def __repr__(self):
+        return f"<TipoVehiculo {self.nombre}>"
+
+
+class TipoMotor(db.Model):
+    """Modelo que define arquitecturas y combustibles de motor."""
+
+    __tablename__ = "tipos_motor"
+
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(100), nullable=False, unique=True)
+    codigo = db.Column(db.String(50), nullable=False, unique=True)
+    combustible = db.Column(db.String(50), nullable=False)
+    arquitectura = db.Column(db.String(80), nullable=True)
+    cilindrada_tipica = db.Column(db.String(50), nullable=True)
+    descripcion = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    modelos = db.relationship("ModeloVehiculo", backref="tipo_motor", lazy="dynamic")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "nombre": self.nombre,
+            "codigo": self.codigo,
+            "combustible": self.combustible,
+            "arquitectura": self.arquitectura,
+            "cilindrada_tipica": self.cilindrada_tipica,
+            "descripcion": self.descripcion,
+            "modelos_count": self.modelos.count(),
+            "created_at": (self.created_at.isoformat() if self.created_at else None),
+        }
+
+    def __repr__(self):
+        return f"<TipoMotor {self.nombre}>"
+
+
+class ModeloVehiculo(db.Model):
+    """Modelo específico de vehículo vinculado a marca, tipo y motorización."""
+
+    __tablename__ = "modelos_vehiculo"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "marca_id",
+            "nombre",
+            "tipo_motor_id",
+            name="uq_modelo_marca_nombre_motor",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(120), nullable=False)
+    anio_inicio = db.Column(db.Integer, nullable=True)
+    anio_fin = db.Column(db.Integer, nullable=True)
+    marca_id = db.Column(db.Integer, db.ForeignKey("marcas.id"), nullable=False)
+    tipo_vehiculo_id = db.Column(
+        db.Integer, db.ForeignKey("tipos_vehiculo.id"), nullable=False
+    )
+    tipo_motor_id = db.Column(
+        db.Integer, db.ForeignKey("tipos_motor.id"), nullable=False
+    )
+    cilindraje = db.Column(db.String(50), nullable=True)
+    potencia_hp = db.Column(db.Integer, nullable=True)
+    torque_nm = db.Column(db.Integer, nullable=True)
+    descripcion = db.Column(db.Text, nullable=True)
+    imagen_url = db.Column(db.String(500), nullable=True)
+    modelo_3d_url = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    compatibilidades = db.relationship(
+        "CompatibilidadPieza",
+        backref="modelo_vehiculo",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
+
+    def to_dict(self, incluir_piezas=False):
+        datos = {
+            "id": self.id,
+            "nombre": self.nombre,
+            "anio_inicio": self.anio_inicio,
+            "anio_fin": self.anio_fin,
+            "marca_id": self.marca_id,
+            "marca_nombre": self.marca.nombre if self.marca else None,
+            "tipo_vehiculo_id": self.tipo_vehiculo_id,
+            "tipo_vehiculo_nombre": (
+                self.tipo_vehiculo.nombre if self.tipo_vehiculo else None
+            ),
+            "tipo_vehiculo_slug": (
+                self.tipo_vehiculo.slug if self.tipo_vehiculo else None
+            ),
+            "tipo_motor_id": self.tipo_motor_id,
+            "tipo_motor_nombre": (self.tipo_motor.nombre if self.tipo_motor else None),
+            "tipo_motor_codigo": (self.tipo_motor.codigo if self.tipo_motor else None),
+            "combustible": (self.tipo_motor.combustible if self.tipo_motor else None),
+            "cilindraje": self.cilindraje,
+            "potencia_hp": self.potencia_hp,
+            "torque_nm": self.torque_nm,
+            "descripcion": self.descripcion,
+            "imagen_url": self.imagen_url,
+            "modelo_3d_url": self.modelo_3d_url,
+            "created_at": (self.created_at.isoformat() if self.created_at else None),
+        }
+        if incluir_piezas:
+            datos["piezas_compatibles"] = [
+                c.to_dict() for c in self.compatibilidades.all()
+            ]
+        return datos
+
+    def __repr__(self):
+        return f"<ModeloVehiculo {self.nombre}>"
+
+
+class CompatibilidadPieza(db.Model):
+    """Asociación entre piezas del catálogo y modelos de vehículo."""
+
+    __tablename__ = "compatibilidad_piezas"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "pieza_id",
+            "modelo_vehiculo_id",
+            name="uq_compatibilidad_pieza_modelo",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    pieza_id = db.Column(db.Integer, db.ForeignKey("piezas.id"), nullable=False)
+    modelo_vehiculo_id = db.Column(
+        db.Integer, db.ForeignKey("modelos_vehiculo.id"), nullable=False
+    )
+    posicion = db.Column(db.String(100), nullable=True)
+    notas = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    def to_dict(self):
+        modelo = self.modelo_vehiculo
+        return {
+            "id": self.id,
+            "pieza_id": self.pieza_id,
+            "pieza_nombre": self.pieza.nombre if self.pieza else None,
+            "modelo_vehiculo_id": self.modelo_vehiculo_id,
+            "modelo_nombre": modelo.nombre if modelo else None,
+            "marca_nombre": (modelo.marca.nombre if modelo and modelo.marca else None),
+            "tipo_vehiculo_nombre": (
+                modelo.tipo_vehiculo.nombre if modelo and modelo.tipo_vehiculo else None
+            ),
+            "tipo_motor_nombre": (
+                modelo.tipo_motor.nombre if modelo and modelo.tipo_motor else None
+            ),
+            "tipo_motor_codigo": (
+                modelo.tipo_motor.codigo if modelo and modelo.tipo_motor else None
+            ),
+            "posicion": self.posicion,
+            "notas": self.notas,
+        }
+
+    def __repr__(self):
+        return f"<CompatibilidadPieza {self.pieza_id} <-> {self.modelo_vehiculo_id}>"

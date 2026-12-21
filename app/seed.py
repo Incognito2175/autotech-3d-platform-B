@@ -7,10 +7,15 @@ con datos realistas del dominio automotriz para desarrollo y demostración.
 
 from app.models import (
     Categoria,
+    CompatibilidadPieza,
     GuiaReparacion,
+    Marca,
+    ModeloVehiculo,
     PasoGuia,
     Pieza,
     RelacionAcople,
+    TipoMotor,
+    TipoVehiculo,
     db,
 )
 
@@ -23,9 +28,10 @@ def seed_database():
     y 10+ relaciones de ensamblaje entre piezas.
     Solo inserta datos si la tabla de categorías está vacía.
     """
-    # Verificar si ya existen datos para evitar duplicados
+    # Verificar si ya existen datos base para evitar duplicados
     if Categoria.query.first() is not None:
-        print("La base de datos ya contiene datos. Omitiendo seed.")
+        print("La base de datos ya contiene datos base. Verificando vehículos...")
+        seed_vehiculos()
         return
 
     # =========================================================================
@@ -728,3 +734,389 @@ def seed_database():
     # Confirmar todos los cambios en la base de datos
     db.session.commit()
     print("Base de datos poblada exitosamente con datos de semilla.")
+    seed_vehiculos()
+
+
+def seed_vehiculos():
+    """Puebla marcas, tipos de vehículo, tipos de motor, modelos y compatibilidad."""
+    if Marca.query.first() is not None:
+        print("El catálogo de vehículos y motores ya existe. Omitiendo seed.")
+        return
+
+    marcas_data = [
+        {"nombre": "Toyota", "pais_origen": "Japón"},
+        {"nombre": "Chevrolet", "pais_origen": "Estados Unidos"},
+        {"nombre": "Ford", "pais_origen": "Estados Unidos"},
+        {"nombre": "Mercedes-Benz", "pais_origen": "Alemania"},
+        {"nombre": "Volvo", "pais_origen": "Suecia"},
+        {"nombre": "Kenworth", "pais_origen": "Estados Unidos"},
+    ]
+    marcas = {}
+    for item in marcas_data:
+        marca = Marca(**item)
+        db.session.add(marca)
+        db.session.flush()
+        marcas[marca.nombre] = marca
+
+    tipos_vehiculo_data = [
+        {
+            "nombre": "Coche / Sedán",
+            "slug": "coche",
+            "descripcion": "Automóvil ligero de pasajeros con carrocería monocasco.",
+            "ejes_tipicos": 2,
+            "icono": "fa-car",
+        },
+        {
+            "nombre": "Camioneta / Pickup",
+            "slug": "camioneta",
+            "descripcion": "Vehículo utilitario con platón de carga y chasis reforzado.",
+            "ejes_tipicos": 2,
+            "icono": "fa-truck-pickup",
+        },
+        {
+            "nombre": "SUV / Todoterreno",
+            "slug": "suv",
+            "descripcion": "Vehículo utilitario deportivo de tracción delantera o integral.",
+            "ejes_tipicos": 2,
+            "icono": "fa-car-side",
+        },
+        {
+            "nombre": "Bus Urbano e Intermunicipal",
+            "slug": "bus",
+            "descripcion": (
+                "Transporte colectivo de pasajeros de chasis largo y alto par."
+            ),
+            "ejes_tipicos": 2,
+            "icono": "fa-bus",
+        },
+        {
+            "nombre": "Tráiler / Tractocamión",
+            "slug": "trailer",
+            "descripcion": (
+                "Vehículo pesado de carga larga distancia y arrastre de semirremolque."
+            ),
+            "ejes_tipicos": 5,
+            "icono": "fa-truck-moving",
+        },
+        {
+            "nombre": "Motocicleta",
+            "slug": "moto",
+            "descripcion": "Vehículo de dos ruedas de alta relación potencia-peso.",
+            "ejes_tipicos": 2,
+            "icono": "fa-motorcycle",
+        },
+    ]
+    tipos_vehiculo = {}
+    for item in tipos_vehiculo_data:
+        tv = TipoVehiculo(**item)
+        db.session.add(tv)
+        db.session.flush()
+        tipos_vehiculo[tv.slug] = tv
+
+    tipos_motor_data = [
+        {
+            "nombre": "Gasolina 4 Cilindros en Línea",
+            "codigo": "gasolina-l4",
+            "combustible": "Gasolina",
+            "arquitectura": "4 cilindros en línea DOHC",
+            "cilindrada_tipica": "1.0L - 2.0L",
+            "descripcion": (
+                "Motor de encendido por chispa compacto y eficiente para coches urbanos."
+            ),
+        },
+        {
+            "nombre": "Diésel Turboalimentado",
+            "codigo": "diesel-turbo",
+            "combustible": "Diésel",
+            "arquitectura": "4 cilindros en línea Turbo Intercooler",
+            "cilindrada_tipica": "2.4L - 3.0L",
+            "descripcion": (
+                "Motor de encendido por compresión con alto torque en bajas RPM para pickups."
+            ),
+        },
+        {
+            "nombre": "Diésel Heavy-Duty 6 en Línea",
+            "codigo": "diesel-heavy",
+            "combustible": "Diésel",
+            "arquitectura": "6 cilindros en línea Turbo VGT",
+            "cilindrada_tipica": "11.0L - 16.1L",
+            "descripcion": (
+                "Propulsor industrial de servicio pesado con freno motor para buses y tráileres."
+            ),
+        },
+        {
+            "nombre": "Híbrido (HEV)",
+            "codigo": "hibrido",
+            "combustible": "Híbrido",
+            "arquitectura": "Ciclo Atkinson + Motor Síncrono",
+            "cilindrada_tipica": "1.8L - 2.5L",
+            "descripcion": (
+                "Tren motriz combinado térmico-eléctrico con frenado regenerativo."
+            ),
+        },
+        {
+            "nombre": "V6 / V8 Gasolina",
+            "codigo": "gasolina-v6-v8",
+            "combustible": "Gasolina",
+            "arquitectura": "V6 / V8 DOHC Inyección Directa",
+            "cilindrada_tipica": "3.5L - 5.0L",
+            "descripcion": (
+                "Configuración en V de alto desempeño y capacidad de remolque."
+            ),
+        },
+        {
+            "nombre": "Eléctrico (BEV)",
+            "codigo": "electrico",
+            "combustible": "Eléctrico",
+            "arquitectura": "Motor Síncrono de Imanes Permanentes",
+            "cilindrada_tipica": "0 cc (Batería HV)",
+            "descripcion": (
+                "Propulsión 100% eléctrica de par instantáneo sin combustión interna."
+            ),
+        },
+    ]
+    tipos_motor = {}
+    for item in tipos_motor_data:
+        tm = TipoMotor(**item)
+        db.session.add(tm)
+        db.session.flush()
+        tipos_motor[tm.codigo] = tm
+
+    modelos_data = [
+        {
+            "nombre": "Corolla",
+            "anio_inicio": 2020,
+            "anio_fin": 2026,
+            "marca": "Toyota",
+            "tipo_vehiculo": "coche",
+            "tipo_motor": "gasolina-l4",
+            "cilindraje": "1.8L",
+            "potencia_hp": 138,
+            "torque_nm": 173,
+            "descripcion": (
+                "Sedán compacto de referencia con motor 4 en línea de distribución DOHC."
+            ),
+        },
+        {
+            "nombre": "Corolla Hybrid",
+            "anio_inicio": 2021,
+            "anio_fin": 2026,
+            "marca": "Toyota",
+            "tipo_vehiculo": "coche",
+            "tipo_motor": "hibrido",
+            "cilindraje": "1.8L HEV",
+            "potencia_hp": 122,
+            "torque_nm": 142,
+            "descripcion": (
+                "Sedán híbrido autorrecargable con motor térmico Atkinson e inversor."
+            ),
+        },
+        {
+            "nombre": "Hilux",
+            "anio_inicio": 2018,
+            "anio_fin": 2026,
+            "marca": "Toyota",
+            "tipo_vehiculo": "camioneta",
+            "tipo_motor": "diesel-turbo",
+            "cilindraje": "2.8L Turbo",
+            "potencia_hp": 201,
+            "torque_nm": 500,
+            "descripcion": (
+                "Pickup de trabajo pesado 4x4 con chasis de largueros y motor turbodiésel."
+            ),
+        },
+        {
+            "nombre": "Onix Turbo",
+            "anio_inicio": 2020,
+            "anio_fin": 2026,
+            "marca": "Chevrolet",
+            "tipo_vehiculo": "coche",
+            "tipo_motor": "gasolina-l4",
+            "cilindraje": "1.0L Turbo",
+            "potencia_hp": 116,
+            "torque_nm": 160,
+            "descripcion": (
+                "Sedán urbano turboalimentado con encendido electrónico independiente."
+            ),
+        },
+        {
+            "nombre": "Blazer EV",
+            "anio_inicio": 2024,
+            "anio_fin": 2026,
+            "marca": "Chevrolet",
+            "tipo_vehiculo": "suv",
+            "tipo_motor": "electrico",
+            "cilindraje": "Dual Motor AWD",
+            "potencia_hp": 340,
+            "torque_nm": 440,
+            "descripcion": "SUV eléctrico sobre plataforma Ultium con frenado regenerativo.",
+        },
+        {
+            "nombre": "F-150",
+            "anio_inicio": 2021,
+            "anio_fin": 2026,
+            "marca": "Ford",
+            "tipo_vehiculo": "camioneta",
+            "tipo_motor": "gasolina-v6-v8",
+            "cilindraje": "3.5L EcoBoost V6",
+            "potencia_hp": 400,
+            "torque_nm": 678,
+            "descripcion": "Pickup full-size biturbo de alta capacidad de carga y arrastre.",
+        },
+        {
+            "nombre": "O 500 RS",
+            "anio_inicio": 2019,
+            "anio_fin": 2026,
+            "marca": "Mercedes-Benz",
+            "tipo_vehiculo": "bus",
+            "tipo_motor": "diesel-heavy",
+            "cilindraje": "12.0L OM 457",
+            "potencia_hp": 354,
+            "torque_nm": 1600,
+            "descripcion": (
+                "Chasis para autobús intermunicipal con suspensión neumática y freno de servicio."
+            ),
+        },
+        {
+            "nombre": "T680",
+            "anio_inicio": 2020,
+            "anio_fin": 2026,
+            "marca": "Kenworth",
+            "tipo_vehiculo": "trailer",
+            "tipo_motor": "diesel-heavy",
+            "cilindraje": "12.9L PACCAR MX-13",
+            "potencia_hp": 455,
+            "torque_nm": 2240,
+            "descripcion": (
+                "Tractocamión aerodinámico clase 8 para transporte de carga pesada."
+            ),
+        },
+        {
+            "nombre": "FH16",
+            "anio_inicio": 2020,
+            "anio_fin": 2026,
+            "marca": "Volvo",
+            "tipo_vehiculo": "trailer",
+            "tipo_motor": "diesel-heavy",
+            "cilindraje": "16.1L D16K",
+            "potencia_hp": 750,
+            "torque_nm": 3550,
+            "descripcion": (
+                "Tractocamión de ultra alto torque con tren motriz I-Shift reforzado."
+            ),
+        },
+    ]
+
+    modelos = {}
+    for item in modelos_data:
+        modelo = ModeloVehiculo(
+            nombre=item["nombre"],
+            anio_inicio=item["anio_inicio"],
+            anio_fin=item["anio_fin"],
+            marca_id=marcas[item["marca"]].id,
+            tipo_vehiculo_id=tipos_vehiculo[item["tipo_vehiculo"]].id,
+            tipo_motor_id=tipos_motor[item["tipo_motor"]].id,
+            cilindraje=item["cilindraje"],
+            potencia_hp=item["potencia_hp"],
+            torque_nm=item["torque_nm"],
+            descripcion=item["descripcion"],
+        )
+        db.session.add(modelo)
+        db.session.flush()
+        modelos[modelo.nombre] = modelo
+
+    piezas_por_nombre = {p.nombre: p for p in Pieza.query.all()}
+    compatibilidades_data = [
+        ("Pistón", "Corolla", "Cámara de combustión", "Pistón ligero 80.5 mm"),
+        (
+            "Bujía de Encendido",
+            "Corolla",
+            "Culata",
+            "Bujía de iridio grado térmico medio",
+        ),
+        ("Alternador", "Corolla", "Frontal motor", "Alternador 12V 110A"),
+        ("Disco de Freno", "Corolla", "Eje delantero", "Disco ventilado 280 mm"),
+        ("Amortiguador", "Corolla", "Suspensión delantera", "Puntal MacPherson"),
+        (
+            "Bujía de Encendido",
+            "Corolla Hybrid",
+            "Culata",
+            "Encendido de alta eficiencia",
+        ),
+        (
+            "Pastilla de Freno",
+            "Corolla Hybrid",
+            "Caliper delantero",
+            "Compuesto de bajo desgaste",
+        ),
+        ("Pistón", "Hilux", "Bloque diésel", "Pistón reforzado cámara toroidal"),
+        ("Alternador", "Hilux", "Accesorio derecho", "Alternador 12V 130A"),
+        ("Amortiguador", "Hilux", "Eje delantero", "Amortiguador bitubo reforzado"),
+        (
+            "Bujía de Encendido",
+            "Onix Turbo",
+            "Culata",
+            "Electrodo de iridio para sobrepresión",
+        ),
+        (
+            "Correa de Distribución",
+            "Onix Turbo",
+            "Distribución",
+            "Correa bañada en aceite",
+        ),
+        (
+            "Disco de Freno",
+            "Blazer EV",
+            "Eje delantero",
+            "Disco ventilado para regenerativo",
+        ),
+        (
+            "Batería",
+            "Blazer EV",
+            "Subsistema 12V",
+            "Batería auxiliar de electrónica de control",
+        ),
+        ("Pistón", "F-150", "Bloque V6", "Pistón forjado EcoBoost"),
+        ("Cigüeñal", "F-150", "Cárter", "Cigüeñal de acero forjado"),
+        (
+            "Disco de Embrague",
+            "O 500 RS",
+            "Volante motor",
+            "Embrague monodisco servicio pesado",
+        ),
+        (
+            "Alternador",
+            "O 500 RS",
+            "Compartimento trasero",
+            "Alternador 24V alta capacidad",
+        ),
+        (
+            "Disco de Embrague",
+            "T680",
+            "Caja de cambios",
+            "Embrague cerámico doble disco",
+        ),
+        ("Alternador", "T680", "Motor MX-13", "Alternador brushless 160A"),
+        ("Cigüeñal", "FH16", "Bloque D16K", "Cigüeñal templado por inducción"),
+        (
+            "Amortiguador",
+            "FH16",
+            "Cabina y eje",
+            "Amortiguador hidráulico de carga pesada",
+        ),
+    ]
+    for pieza_nombre, modelo_nombre, posicion, notas in compatibilidades_data:
+        pieza = piezas_por_nombre.get(pieza_nombre)
+        modelo = modelos.get(modelo_nombre)
+        if pieza and modelo:
+            db.session.add(
+                CompatibilidadPieza(
+                    pieza_id=pieza.id,
+                    modelo_vehiculo_id=modelo.id,
+                    posicion=posicion,
+                    notas=notas,
+                )
+            )
+
+    db.session.commit()
+    print("Catálogo de vehículos y motores poblado exitosamente.")
