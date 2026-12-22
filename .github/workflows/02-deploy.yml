@@ -136,11 +136,10 @@ jobs:
             REL="$APP_DIR/releases/$SHA"
             ENV_FILE="$(mktemp)"
             trap 'rm -f "$ENV_FILE"' EXIT
-            if ! sudo test -r "$APP_DIR/.env"; then
-              echo "Required environment file not found or unreadable: $APP_DIR/.env" >&2
+            if ! sudo cat "$APP_DIR/.env" > "$ENV_FILE" || [ ! -s "$ENV_FILE" ]; then
+              echo "Required environment file not found, empty, or unreadable: $APP_DIR/.env" >&2
               exit 1
             fi
-            sudo cat "$APP_DIR/.env" > "$ENV_FILE"
             set -a
             . "$ENV_FILE"
             set +a
@@ -170,7 +169,7 @@ jobs:
             test -s "$APP_DIR/backups/pre-deploy-$SHA.sql.gz"
 
             "$APP_DIR/venv/bin/pip" install -q -r "$REL/requirements.txt"
-            cd "$REL" && "$APP_DIR/venv/bin/flask" db upgrade
+            cd "$REL" && "$APP_DIR/venv/bin/flask" db upgrade && "$APP_DIR/venv/bin/flask" seed
 
   deploy:
     name: Deploy
