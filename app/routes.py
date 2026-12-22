@@ -10,10 +10,15 @@ from sqlalchemy import or_, text
 
 from app.models import (
     Categoria,
+    CompatibilidadPieza,
     GuiaReparacion,
+    Marca,
+    ModeloVehiculo,
     PasoGuia,
     Pieza,
     RelacionAcople,
+    TipoMotor,
+    TipoVehiculo,
     db,
 )
 
@@ -126,6 +131,25 @@ def listar_piezas():
     categoria_id = request.args.get("categoria_id", type=int)
     if categoria_id is not None:
         query = query.filter_by(categoria_id=categoria_id)
+
+    marca_id = request.args.get("marca_id", type=int)
+    tipo_vehiculo_id = request.args.get("tipo_vehiculo_id", type=int)
+    tipo_motor_id = request.args.get("tipo_motor_id", type=int)
+    modelo_id = request.args.get("modelo_id", type=int)
+    if any(
+        val is not None
+        for val in (marca_id, tipo_vehiculo_id, tipo_motor_id, modelo_id)
+    ):
+        query = query.join(CompatibilidadPieza).join(ModeloVehiculo)
+        if modelo_id is not None:
+            query = query.filter(ModeloVehiculo.id == modelo_id)
+        if marca_id is not None:
+            query = query.filter(ModeloVehiculo.marca_id == marca_id)
+        if tipo_vehiculo_id is not None:
+            query = query.filter(ModeloVehiculo.tipo_vehiculo_id == tipo_vehiculo_id)
+        if tipo_motor_id is not None:
+            query = query.filter(ModeloVehiculo.tipo_motor_id == tipo_motor_id)
+        query = query.distinct()
 
     termino = request.args.get("q", type=str)
     if termino:
@@ -350,3 +374,385 @@ def eliminar_relacion(id):
     db.session.delete(relacion)
     db.session.commit()
     return jsonify({"message": "Relación eliminada correctamente"}), 200
+
+
+# =============================================================================
+# Marcas, Tipos de Vehículo, Tipos de Motor y Modelos de Vehículo
+# =============================================================================
+
+
+def _slugify(text_value):
+    """Convierte un nombre en un slug ASCII simple."""
+    clean = text_value.strip().lower()
+    for src, dst in (
+        ("á", "a"),
+        ("é", "e"),
+        ("í", "i"),
+        ("ó", "o"),
+        ("ú", "u"),
+        ("ñ", "n"),
+    ):
+        clean = clean.replace(src, dst)
+    chars = [ch if ch.isalnum() else "-" for ch in clean]
+    parts = [p for p in "".join(chars).split("-") if p]
+    return "-".join(parts)
+
+
+@api.route("/marcas", methods=["GET"])
+def listar_marcas():
+    """Listar todas las marcas automotrices."""
+    marcas = Marca.query.order_by(Marca.nombre).all()
+    return jsonify([m.to_dict() for m in marcas]), 200
+
+
+@api.route("/marcas", methods=["POST"])
+def crear_marca():
+    """Crear una nueva marca automotriz."""
+    data = request.get_json(silent=True)
+    if not data or not (data.get("nombre") or "").strip():
+        return jsonify({"error": "El campo 'nombre' es obligatorio"}), 400
+
+    nombre = data["nombre"].strip()
+    if Marca.query.filter_by(nombre=nombre).first():
+        return jsonify({"error": "Ya existe una marca con ese nombre"}), 409
+
+    marca = Marca(
+        nombre=nombre,
+        pais_origen=data.get("pais_origen"),
+        logo_url=data.get("logo_url"),
+    )
+    db.session.add(marca)
+    db.session.commit()
+    return jsonify(marca.to_dict()), 201
+
+
+@api.route("/tipos-vehiculo", methods=["GET"])
+def listar_tipos_vehiculo():
+    """Listar todos los tipos de vehículo (coche, camioneta, bus, tráiler, etc.)."""
+    tipos = TipoVehiculo.query.order_by(TipoVehiculo.nombre).all()
+    return jsonify([t.to_dict() for t in tipos]), 200
+
+
+@api.route("/tipos-vehiculo", methods=["POST"])
+def crear_tipo_vehiculo():
+    """Crear un tipo de vehículo."""
+    data = request.get_json(silent=True)
+    if not data or not (data.get("nombre") or "").strip():
+        return jsonify({"error": "El campo 'nombre' es obligatorio"}), 400
+
+    nombre = data["nombre"].strip()
+    slug = (data.get("slug") or _slugify(nombre)).strip().lower()
+    if not slug:
+        return jsonify({"error": "El campo 'slug' es obligatorio"}), 400
+
+    if TipoVehiculo.query.filter(
+        (TipoVehiculo.nombre == nombre) | (TipoVehiculo.slug == slug)
+    ).first():
+        return (
+            jsonify({"error": "Ya existe un tipo de vehículo con ese nombre o slug"}),
+            409,
+        )
+
+    tipo = TipoVehiculo(
+        nombre=nombre,
+        slug=slug,
+        descripcion=data.get("descripcion"),
+        ejes_tipicos=data.get("ejes_tipicos"),
+        icono=data.get("icono"),
+    )
+    db.session.add(tipo)
+    db.session.commit()
+    return jsonify(tipo.to_dict()), 201
+
+
+@api.route("/tipos-motor", methods=["GET"])
+def listar_tipos_motor():
+    """Listar todos los tipos de motor."""
+    motores = TipoMotor.query.order_by(TipoMotor.nombre).all()
+    return jsonify([m.to_dict() for m in motores]), 200
+
+
+@api.route("/tipos-motor", methods=["POST"])
+def crear_tipo_motor():
+    """Crear un nuevo tipo de motor."""
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "Body JSON requerido"}), 400
+    for field in ("nombre", "combustible"):
+        if not (data.get(field) or "").strip():
+            return jsonify({"error": f"El campo '{field}' es obligatorio"}), 400
+
+    nombre = data["nombre"].strip()
+    codigo = (data.get("codigo") or _slugify(nombre)).strip().lower()
+    if not codigo:
+        return jsonify({"error": "El campo 'codigo' es obligatorio"}), 400
+
+    if TipoMotor.query.filter(
+        (TipoMotor.nombre == nombre) | (TipoMotor.codigo == codigo)
+    ).first():
+        return (
+            jsonify({"error": "Ya existe un tipo de motor con ese nombre o código"}),
+            409,
+        )
+
+    motor = TipoMotor(
+        nombre=nombre,
+        codigo=codigo,
+        combustible=data["combustible"].strip(),
+        arquitectura=data.get("arquitectura"),
+        cilindrada_tipica=data.get("cilindrada_tipica"),
+        descripcion=data.get("descripcion"),
+    )
+    db.session.add(motor)
+    db.session.commit()
+    return jsonify(motor.to_dict()), 201
+
+
+@api.route("/vehiculos", methods=["GET"])
+def listar_vehiculos():
+    """Listar modelos de vehículo con filtros por marca, tipo de vehículo, motor o texto."""
+    query = ModeloVehiculo.query.join(Marca).join(TipoVehiculo).join(TipoMotor)
+
+    marca_id = request.args.get("marca_id", type=int)
+    if marca_id is not None:
+        query = query.filter(ModeloVehiculo.marca_id == marca_id)
+
+    tipo_vehiculo_id = request.args.get("tipo_vehiculo_id", type=int)
+    if tipo_vehiculo_id is not None:
+        query = query.filter(ModeloVehiculo.tipo_vehiculo_id == tipo_vehiculo_id)
+
+    tipo_motor_id = request.args.get("tipo_motor_id", type=int)
+    if tipo_motor_id is not None:
+        query = query.filter(ModeloVehiculo.tipo_motor_id == tipo_motor_id)
+
+    epoca = request.args.get("epoca", type=str)
+    if epoca:
+        epoca_clean = epoca.strip().lower()
+        if epoca_clean == "clasico":
+            query = query.filter(
+                (ModeloVehiculo.epoca == "clasico")
+                | (
+                    (ModeloVehiculo.epoca.is_(None))
+                    & (
+                        (ModeloVehiculo.anio_fin < 2000)
+                        | (
+                            (ModeloVehiculo.anio_fin.is_(None))
+                            & (ModeloVehiculo.anio_inicio < 2000)
+                        )
+                    )
+                )
+            )
+        elif epoca_clean == "moderno":
+            query = query.filter(
+                (ModeloVehiculo.epoca == "moderno")
+                | (
+                    (ModeloVehiculo.epoca.is_(None))
+                    & (
+                        (ModeloVehiculo.anio_fin >= 2000)
+                        | (ModeloVehiculo.anio_inicio >= 2000)
+                    )
+                )
+            )
+
+    termino = request.args.get("q", type=str)
+    if termino:
+        patron = f"%{termino.strip()}%"
+        query = query.filter(
+            or_(
+                ModeloVehiculo.nombre.ilike(patron),
+                ModeloVehiculo.descripcion.ilike(patron),
+                ModeloVehiculo.cilindraje.ilike(patron),
+                ModeloVehiculo.alimentacion.ilike(patron),
+                Marca.nombre.ilike(patron),
+                TipoVehiculo.nombre.ilike(patron),
+                TipoMotor.nombre.ilike(patron),
+            )
+        )
+
+    modelos = query.order_by(Marca.nombre, ModeloVehiculo.nombre).all()
+    return jsonify([m.to_dict() for m in modelos]), 200
+
+
+@api.route("/vehiculos/<int:id>", methods=["GET"])
+def obtener_vehiculo(id):
+    """Obtener un modelo de vehículo con sus piezas compatibles."""
+    modelo = db.get_or_404(ModeloVehiculo, id)
+    incluir = request.args.get("incluir_piezas", "true").lower() == "true"
+    return jsonify(modelo.to_dict(incluir_piezas=incluir)), 200
+
+
+def _validar_fk_vehiculo(data):
+    """Valida existencia de marca, tipo de vehículo y tipo de motor."""
+    checks = (
+        ("marca_id", Marca, "La marca especificada no existe"),
+        (
+            "tipo_vehiculo_id",
+            TipoVehiculo,
+            "El tipo de vehículo especificado no existe",
+        ),
+        ("tipo_motor_id", TipoMotor, "El tipo de motor especificado no existe"),
+    )
+    for field, model_cls, err_msg in checks:
+        if field in data and not db.session.get(model_cls, data[field]):
+            return jsonify({"error": err_msg}), 404
+    return None
+
+
+@api.route("/vehiculos", methods=["POST"])
+def crear_vehiculo():
+    """Registrar un nuevo modelo de vehículo."""
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "Body JSON requerido"}), 400
+    for field in ("nombre", "marca_id", "tipo_vehiculo_id", "tipo_motor_id"):
+        if not data.get(field):
+            return jsonify({"error": f"El campo '{field}' es obligatorio"}), 400
+
+    fk_error = _validar_fk_vehiculo(data)
+    if fk_error:
+        return fk_error
+
+    nombre = data["nombre"].strip()
+    existente = ModeloVehiculo.query.filter_by(
+        marca_id=data["marca_id"],
+        nombre=nombre,
+        tipo_motor_id=data["tipo_motor_id"],
+    ).first()
+    if existente:
+        return (
+            jsonify({"error": "Ya existe ese modelo con esa marca y tipo de motor"}),
+            409,
+        )
+
+    epoca = data.get("epoca")
+    if not epoca:
+        ref_year = data.get("anio_fin") or data.get("anio_inicio")
+        if ref_year is not None and int(ref_year) < 2000:
+            epoca = "clasico"
+        else:
+            epoca = "moderno"
+
+    modelo = ModeloVehiculo(
+        nombre=nombre,
+        anio_inicio=data.get("anio_inicio"),
+        anio_fin=data.get("anio_fin"),
+        marca_id=data["marca_id"],
+        tipo_vehiculo_id=data["tipo_vehiculo_id"],
+        tipo_motor_id=data["tipo_motor_id"],
+        cilindraje=data.get("cilindraje"),
+        potencia_hp=data.get("potencia_hp"),
+        torque_nm=data.get("torque_nm"),
+        alimentacion=data.get("alimentacion"),
+        epoca=epoca,
+        preset_3d=data.get("preset_3d"),
+        color_fabrica=data.get("color_fabrica"),
+        descripcion=data.get("descripcion"),
+        imagen_url=data.get("imagen_url"),
+        modelo_3d_url=data.get("modelo_3d_url"),
+    )
+    db.session.add(modelo)
+    db.session.commit()
+    return jsonify(modelo.to_dict()), 201
+
+
+@api.route("/vehiculos/<int:id>", methods=["PUT"])
+def actualizar_vehiculo(id):
+    """Actualizar un modelo de vehículo."""
+    modelo = db.get_or_404(ModeloVehiculo, id)
+    data = request.get_json(silent=True) or {}
+
+    fk_error = _validar_fk_vehiculo(data)
+    if fk_error:
+        return fk_error
+
+    for campo in (
+        "nombre",
+        "anio_inicio",
+        "anio_fin",
+        "marca_id",
+        "tipo_vehiculo_id",
+        "tipo_motor_id",
+        "cilindraje",
+        "potencia_hp",
+        "torque_nm",
+        "alimentacion",
+        "epoca",
+        "preset_3d",
+        "color_fabrica",
+        "descripcion",
+        "imagen_url",
+        "modelo_3d_url",
+    ):
+        if campo in data:
+            val = data[campo]
+            if campo == "nombre" and isinstance(val, str):
+                val = val.strip()
+            setattr(modelo, campo, val)
+
+    db.session.commit()
+    return jsonify(modelo.to_dict()), 200
+
+
+@api.route("/vehiculos/<int:id>", methods=["DELETE"])
+def eliminar_vehiculo(id):
+    """Eliminar un modelo de vehículo."""
+    modelo = db.get_or_404(ModeloVehiculo, id)
+    db.session.delete(modelo)
+    db.session.commit()
+    return jsonify({"message": "Vehículo eliminado correctamente"}), 200
+
+
+@api.route("/compatibilidades", methods=["GET"])
+def listar_compatibilidades():
+    """Listar compatibilidades filtradas por pieza o modelo de vehículo."""
+    query = CompatibilidadPieza.query
+    pieza_id = request.args.get("pieza_id", type=int)
+    if pieza_id is not None:
+        query = query.filter_by(pieza_id=pieza_id)
+
+    modelo_id = request.args.get("modelo_vehiculo_id", type=int)
+    if modelo_id is not None:
+        query = query.filter_by(modelo_vehiculo_id=modelo_id)
+
+    return jsonify([c.to_dict() for c in query.all()]), 200
+
+
+@api.route("/compatibilidades", methods=["POST"])
+def crear_compatibilidad():
+    """Asociar una pieza del catálogo con un modelo de vehículo."""
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "Body JSON requerido"}), 400
+    for field in ("pieza_id", "modelo_vehiculo_id"):
+        if not data.get(field):
+            return jsonify({"error": f"El campo '{field}' es obligatorio"}), 400
+
+    if not db.session.get(Pieza, data["pieza_id"]):
+        return jsonify({"error": "La pieza especificada no existe"}), 404
+    if not db.session.get(ModeloVehiculo, data["modelo_vehiculo_id"]):
+        return jsonify({"error": "El vehículo especificado no existe"}), 404
+
+    if CompatibilidadPieza.query.filter_by(
+        pieza_id=data["pieza_id"],
+        modelo_vehiculo_id=data["modelo_vehiculo_id"],
+    ).first():
+        return jsonify({"error": "Esa compatibilidad ya está registrada"}), 409
+
+    comp = CompatibilidadPieza(
+        pieza_id=data["pieza_id"],
+        modelo_vehiculo_id=data["modelo_vehiculo_id"],
+        posicion=data.get("posicion"),
+        notas=data.get("notas"),
+    )
+    db.session.add(comp)
+    db.session.commit()
+    return jsonify(comp.to_dict()), 201
+
+
+@api.route("/compatibilidades/<int:id>", methods=["DELETE"])
+def eliminar_compatibilidad(id):
+    """Eliminar una compatibilidad entre pieza y vehículo."""
+    comp = db.get_or_404(CompatibilidadPieza, id)
+    db.session.delete(comp)
+    db.session.commit()
+    return jsonify({"message": "Compatibilidad eliminada correctamente"}), 200

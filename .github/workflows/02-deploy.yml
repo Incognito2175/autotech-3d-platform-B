@@ -114,7 +114,7 @@ jobs:
       - name: Subir código a la carpeta de release
         uses: burnett01/rsync-deployments@7.0.1
         with:
-          switches: -az --delete --exclude=.git --exclude=.github --exclude=tests
+          switches: -az --delete --exclude=.git --exclude=.github --exclude=tests --exclude=.env --exclude=.venv --exclude=__pycache__ --exclude=.pytest_cache
           path: ./
           remote_path: ${{ env.APP_DIR }}/releases/${{ github.sha }}/
           remote_host: ${{ secrets.EC2_HOST }}
@@ -134,17 +134,42 @@ jobs:
           script: |
             set -euo pipefail
             REL="$APP_DIR/releases/$SHA"
-            set -a; source <(sudo cat "$APP_DIR/.env"); set +a
+            ENV_FILE="$(mktemp)"
+            trap 'rm -f "$ENV_FILE"' EXIT
+            if ! sudo cat "$APP_DIR/.env" > "$ENV_FILE" || [ ! -s "$ENV_FILE" ]; then
+              echo "Required environment file not found, empty, or unreadable: $APP_DIR/.env" >&2
+              exit 1
+            fi
+            set -a
+            . "$ENV_FILE"
+            set +a
+            : "${DATABASE_URL:?DATABASE_URL is required in $APP_DIR/.env}"
 
             # Backup antes de migrar
             DB=$(echo "$DATABASE_URL" | sed -E 's#.*/([^/?]+).*#\1#')
             U=$(echo "$DATABASE_URL" | sed -E 's#.*://([^:]+):.*#\1#')
             P=$(echo "$DATABASE_URL" | sed -E 's#.*://[^:]+:([^@]+)@.*#\1#')
+
+            # Esperar a que MySQL esté activo y acepte conexiones TCP locales.
+            for attempt in $(seq 1 30); do
+              if sudo systemctl is-active --quiet mysql \
+                && MYSQL_PWD="$P" mysqladmin --no-defaults -u"$U" --host=127.0.0.1 --connect-timeout=2 ping >/dev/null 2>&1; then
+                break
+              fi
+              if [ "$attempt" -eq 30 ]; then
+                echo "MySQL no estuvo disponible en 127.0.0.1:3306 tras 60 segundos." >&2
+                sudo systemctl status mysql --no-pager || true
+                exit 1
+              fi
+              sleep 2
+            done
+
             MYSQL_PWD="$P" mysqldump -u"$U" -h127.0.0.1 --single-transaction --no-tablespaces "$DB" \
               | gzip > "$APP_DIR/backups/pre-deploy-$SHA.sql.gz"
+            test -s "$APP_DIR/backups/pre-deploy-$SHA.sql.gz"
 
             "$APP_DIR/venv/bin/pip" install -q -r "$REL/requirements.txt"
-            cd "$REL" && "$APP_DIR/venv/bin/flask" db upgrade
+            cd "$REL" && "$APP_DIR/venv/bin/flask" db upgrade && "$APP_DIR/venv/bin/flask" seed
 
   deploy:
     name: Deploy

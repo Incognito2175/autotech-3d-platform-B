@@ -12,7 +12,7 @@ from flask_cors import CORS
 from flask_migrate import Migrate
 from sqlalchemy import text
 
-from app.config import config_by_name
+from app.config import config_by_name, parse_cors_origins
 from app.models import db
 from app.routes import api
 
@@ -47,19 +47,17 @@ def create_app(config_name=None):
             app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
         if os.environ.get("SECRET_KEY"):
             app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
-        if os.environ.get("CORS_ORIGINS"):
-            app.config["CORS_ORIGINS"] = [
-                o.strip() for o in os.environ["CORS_ORIGINS"].split(",") if o.strip()
-            ]
+        if "CORS_ORIGINS" in os.environ:
+            app.config["CORS_ORIGINS"] = parse_cors_origins(os.environ["CORS_ORIGINS"])
 
     # -------------------------------------------------------------------------
-    # CORS: permite que el frontend React consuma la API desde otro puerto/origen
+    # CORS: permite desarrollo local y clientes externos autorizados.
     # -------------------------------------------------------------------------
     CORS(
         app,
         resources={
-            r"/api/*": {"origins": app.config.get("CORS_ORIGINS", "*")},
-            r"/health": {"origins": app.config.get("CORS_ORIGINS", "*")},
+            r"/api/*": {"origins": app.config["CORS_ORIGINS"]},
+            r"/health": {"origins": app.config["CORS_ORIGINS"]},
         },
         supports_credentials=True,
     )
@@ -99,6 +97,11 @@ def create_app(config_name=None):
                         "piezas": "/api/piezas",
                         "guias": "/api/guias",
                         "relaciones": "/api/relaciones/<pieza_id>",
+                        "marcas": "/api/marcas",
+                        "tipos_vehiculo": "/api/tipos-vehiculo",
+                        "tipos_motor": "/api/tipos-motor",
+                        "vehiculos": "/api/vehiculos",
+                        "compatibilidades": "/api/compatibilidades",
                     },
                 }
             ),
@@ -161,12 +164,24 @@ def create_app(config_name=None):
         """Verificar conexión a la base de datos."""
         try:
             db.session.execute(text("SELECT 1"))
-            from app.models import Categoria, GuiaReparacion, Pieza
+            from app.models import (
+                Categoria,
+                GuiaReparacion,
+                Marca,
+                ModeloVehiculo,
+                Pieza,
+                TipoMotor,
+                TipoVehiculo,
+            )
 
             print("Conexión a la base de datos exitosa")
-            print(f"   Categorías : {Categoria.query.count()}")
-            print(f"   Piezas     : {Pieza.query.count()}")
-            print(f"   Guías      : {GuiaReparacion.query.count()}")
+            print(f"   Categorías      : {Categoria.query.count()}")
+            print(f"   Piezas          : {Pieza.query.count()}")
+            print(f"   Guías           : {GuiaReparacion.query.count()}")
+            print(f"   Marcas          : {Marca.query.count()}")
+            print(f"   Tipos Vehículo  : {TipoVehiculo.query.count()}")
+            print(f"   Tipos Motor     : {TipoMotor.query.count()}")
+            print(f"   Modelos Vehículo: {ModeloVehiculo.query.count()}")
         except Exception as e:
             print(f"Error de conexión: {e}")
 

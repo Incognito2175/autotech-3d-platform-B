@@ -10,28 +10,17 @@
 venv/
 env/
 .venv/
-backend/venv/
-backend/env/
 
 # Ignorar base de datos SQLite (se crea con flask init-db)
 *.db
 *.sqlite
 *.sqlite3
-backend/*.db
 
 # Ignorar caché de Python
 __pycache__/
 *.py[cod]
 *.pyo
 .pytest_cache/
-
-# Ignorar dependencias de Node
-frontend/node_modules/
-node_modules/
-
-# Ignorar build de producción del frontend
-frontend/dist/
-frontend/build/
 
 # Ignorar archivos del sistema operativo
 .DS_Store

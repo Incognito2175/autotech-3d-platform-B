@@ -5,6 +5,7 @@
 # Secrets requeridos (Settings > Secrets and variables > Actions, en el environment):
 #   EC2_HOST, EC2_USER, EC2_SSH_KEY
 #   MYSQL_ROOT_PASSWORD, DB_NAME, DB_USER, DB_PASSWORD, FLASK_SECRET_KEY
+# Variable requerida por environment: CORS_ORIGINS
 
 name: 01 - Provision EC2
 
@@ -23,7 +24,7 @@ on:
 jobs:
   provision:
     runs-on: ubuntu-latest
-    environment: production
+    environment: ${{ inputs.environment }}
     env:
       APP_DIR: /opt/flaskapp
       APP_USER: flaskapp
@@ -36,6 +37,15 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             set -euo pipefail
+            if ! swapon --show | grep -q '/swapfile'; then
+              if [ ! -f /swapfile ]; then
+                sudo fallocate -l 2G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=2048
+                sudo chmod 600 /swapfile
+                sudo mkswap /swapfile
+              fi
+              sudo swapon /swapfile
+              grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+            fi
             sudo apt-get update -y
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
               python3 python3-venv python3-pip python3-dev \
@@ -76,6 +86,9 @@ jobs:
             CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
             ALTER USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
             GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost';
+            CREATE USER IF NOT EXISTS '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASSWORD}';
+            ALTER USER '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASSWORD}';
+            GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'127.0.0.1';
             FLUSH PRIVILEGES;
             SQL
 
@@ -90,17 +103,22 @@ jobs:
           DB_USER: ${{ secrets.DB_USER }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           FLASK_SECRET_KEY: ${{ secrets.FLASK_SECRET_KEY }}
+          CORS_ORIGINS: ${{ vars.CORS_ORIGINS }}
           APP_DIR: ${{ env.APP_DIR }}
           APP_USER: ${{ env.APP_USER }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: DB_NAME,DB_USER,DB_PASSWORD,FLASK_SECRET_KEY,APP_DIR,APP_USER
+          envs: DB_NAME,DB_USER,DB_PASSWORD,FLASK_SECRET_KEY,CORS_ORIGINS,APP_DIR,APP_USER
           script: |
             set -euo pipefail
+            if [ -z "$CORS_ORIGINS" ]; then
+              echo "CORS_ORIGINS must be configured for this GitHub environment." >&2
+              exit 1
+            fi
             id "$APP_USER" >/dev/null 2>&1 || sudo useradd --system --create-home --shell /bin/bash "$APP_USER"
-            sudo mkdir -p "$APP_DIR"/{app,frontend,backups,logs}
+            sudo mkdir -p "$APP_DIR"/{app,backups,logs}
             sudo chown -R "$APP_USER":"$APP_USER" "$APP_DIR"
             sudo usermod -aG "$APP_USER" "$USER"   # el usuario SSH puede hacer rsync
             sudo chmod -R g+w "$APP_DIR"
@@ -113,6 +131,7 @@ jobs:
             FLASK_ENV=production
             SECRET_KEY=${FLASK_SECRET_KEY}
             DATABASE_URL=mysql+pymysql://${DB_USER}:${DB_PASSWORD}@127.0.0.1:3306/${DB_NAME}
+            CORS_ORIGINS=${CORS_ORIGINS}
             EOF
             sudo sed -i 's/^ *//' "$APP_DIR/.env"
             sudo chown "$APP_USER":"$APP_USER" "$APP_DIR/.env"
@@ -153,9 +172,6 @@ jobs:
                 server_name _;
                 client_max_body_size 10M;
 
-                root ${APP_DIR}/frontend;
-                index index.html;
-
                 location /api/ {
                     include proxy_params;
                     proxy_pass http://unix:${APP_DIR}/flaskapp.sock;
@@ -167,7 +183,8 @@ jobs:
                 }
 
                 location / {
-                    try_files \$uri \$uri/ /index.html;
+                    include proxy_params;
+                    proxy_pass http://unix:${APP_DIR}/flaskapp.sock;
                 }
             }
             EOF

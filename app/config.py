@@ -7,16 +7,23 @@ import os
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 
 
+def parse_cors_origins(value):
+    """Convierte una lista separada por comas en orígenes válidos para CORS."""
+    return [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()]
+
+
 class Config:
     """Configuración base compartida por todos los entornos."""
 
     SECRET_KEY = os.environ.get("SECRET_KEY", "clave-secreta-desarrollo-autotech")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
-    CORS_ORIGINS = os.environ.get(
-        "CORS_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000",
-    ).split(",")
+    CORS_ORIGINS = parse_cors_origins(
+        os.environ.get(
+            "CORS_ORIGINS",
+            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000",
+        )
+    )
 
 
 class DevelopmentConfig(Config):
