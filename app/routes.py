@@ -525,6 +525,35 @@ def listar_vehiculos():
     if tipo_motor_id is not None:
         query = query.filter(ModeloVehiculo.tipo_motor_id == tipo_motor_id)
 
+    epoca = request.args.get("epoca", type=str)
+    if epoca:
+        epoca_clean = epoca.strip().lower()
+        if epoca_clean == "clasico":
+            query = query.filter(
+                (ModeloVehiculo.epoca == "clasico")
+                | (
+                    (ModeloVehiculo.epoca.is_(None))
+                    & (
+                        (ModeloVehiculo.anio_fin < 2000)
+                        | (
+                            (ModeloVehiculo.anio_fin.is_(None))
+                            & (ModeloVehiculo.anio_inicio < 2000)
+                        )
+                    )
+                )
+            )
+        elif epoca_clean == "moderno":
+            query = query.filter(
+                (ModeloVehiculo.epoca == "moderno")
+                | (
+                    (ModeloVehiculo.epoca.is_(None))
+                    & (
+                        (ModeloVehiculo.anio_fin >= 2000)
+                        | (ModeloVehiculo.anio_inicio >= 2000)
+                    )
+                )
+            )
+
     termino = request.args.get("q", type=str)
     if termino:
         patron = f"%{termino.strip()}%"
@@ -533,6 +562,7 @@ def listar_vehiculos():
                 ModeloVehiculo.nombre.ilike(patron),
                 ModeloVehiculo.descripcion.ilike(patron),
                 ModeloVehiculo.cilindraje.ilike(patron),
+                ModeloVehiculo.alimentacion.ilike(patron),
                 Marca.nombre.ilike(patron),
                 TipoVehiculo.nombre.ilike(patron),
                 TipoMotor.nombre.ilike(patron),
@@ -594,6 +624,14 @@ def crear_vehiculo():
             409,
         )
 
+    epoca = data.get("epoca")
+    if not epoca:
+        ref_year = data.get("anio_fin") or data.get("anio_inicio")
+        if ref_year is not None and int(ref_year) < 2000:
+            epoca = "clasico"
+        else:
+            epoca = "moderno"
+
     modelo = ModeloVehiculo(
         nombre=nombre,
         anio_inicio=data.get("anio_inicio"),
@@ -604,6 +642,10 @@ def crear_vehiculo():
         cilindraje=data.get("cilindraje"),
         potencia_hp=data.get("potencia_hp"),
         torque_nm=data.get("torque_nm"),
+        alimentacion=data.get("alimentacion"),
+        epoca=epoca,
+        preset_3d=data.get("preset_3d"),
+        color_fabrica=data.get("color_fabrica"),
         descripcion=data.get("descripcion"),
         imagen_url=data.get("imagen_url"),
         modelo_3d_url=data.get("modelo_3d_url"),
@@ -633,6 +675,10 @@ def actualizar_vehiculo(id):
         "cilindraje",
         "potencia_hp",
         "torque_nm",
+        "alimentacion",
+        "epoca",
+        "preset_3d",
+        "color_fabrica",
         "descripcion",
         "imagen_url",
         "modelo_3d_url",

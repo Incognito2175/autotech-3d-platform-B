@@ -10,10 +10,11 @@ from app.models import Marca, TipoMotor, TipoVehiculo, db
 from wsgi import app
 
 
-def test_tablas_vehiculos_existen_en_mysql():
-    """Verifica que la migración de Alembic creó las tablas nuevas en MySQL."""
+def test_tablas_y_columnas_vehiculos_existen_en_mysql():
+    """Verifica que las migraciones crearon tablas y columnas de época/preset en MySQL."""
     with app.app_context():
-        tablas = set(inspect(db.engine).get_table_names())
+        inspector = inspect(db.engine)
+        tablas = set(inspector.get_table_names())
         esperadas = {
             "marcas",
             "tipos_vehiculo",
@@ -23,9 +24,14 @@ def test_tablas_vehiculos_existen_en_mysql():
         }
         assert esperadas.issubset(tablas)
 
+        cols_modelo = {c["name"] for c in inspector.get_columns("modelos_vehiculo")}
+        assert {"alimentacion", "epoca", "preset_3d", "color_fabrica"}.issubset(
+            cols_modelo
+        )
+
 
 def test_flujo_completo_vehiculos_mysql():
-    """Valida creación, consulta filtrada y limpieza contra MySQL real."""
+    """Valida creación, filtro por época y limpieza contra MySQL real."""
     suffix = uuid.uuid4().hex[:8]
     client = app.test_client()
 
@@ -54,21 +60,21 @@ def test_flujo_completo_vehiculos_mysql():
 
         res_marca = client.post(
             "/api/marcas",
-            json={"nombre": f"MarcaInt-{suffix}", "pais_origen": "Alemania"},
+            json={"nombre": f"MarcaInt-{suffix}", "pais_origen": "Francia"},
         )
         assert res_marca.status_code == 201
         marca_id = res_marca.get_json()["id"]
 
         res_tipo = client.post(
             "/api/tipos-vehiculo",
-            json={"nombre": f"BusInt-{suffix}", "ejes_tipicos": 3},
+            json={"nombre": f"ClasicoInt-{suffix}", "ejes_tipicos": 2},
         )
         assert res_tipo.status_code == 201
         tipo_id = res_tipo.get_json()["id"]
 
         res_motor = client.post(
             "/api/tipos-motor",
-            json={"nombre": f"MotorInt-{suffix}", "combustible": "Diésel"},
+            json={"nombre": f"CarbInt-{suffix}", "combustible": "Gasolina"},
         )
         assert res_motor.status_code == 201
         motor_id = res_motor.get_json()["id"]
@@ -77,14 +83,23 @@ def test_flujo_completo_vehiculos_mysql():
             "/api/vehiculos",
             json={
                 "nombre": f"ModeloInt-{suffix}",
+                "anio_inicio": 1982,
                 "marca_id": marca_id,
                 "tipo_vehiculo_id": tipo_id,
                 "tipo_motor_id": motor_id,
-                "potencia_hp": 380,
+                "cilindraje": "1.300 cc",
+                "alimentacion": "Carburador",
+                "epoca": "clasico",
+                "preset_3d": "renault4",
+                "color_fabrica": "#90bede",
+                "potencia_hp": 45,
             },
         )
         assert res_veh.status_code == 201
-        veh_id = res_veh.get_json()["id"]
+        veh_data = res_veh.get_json()
+        veh_id = veh_data["id"]
+        assert veh_data["epoca"] == "clasico"
+        assert veh_data["preset_3d"] == "renault4"
 
         res_comp = client.post(
             "/api/compatibilidades",

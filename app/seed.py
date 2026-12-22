@@ -737,13 +737,27 @@ def seed_database():
     seed_vehiculos()
 
 
+def _get_or_create(model, lookup, defaults=None):
+    """Obtiene un registro existente o lo inserta, completando campos vacíos."""
+    instance = model.query.filter_by(**lookup).first()
+    if instance is not None:
+        if defaults:
+            for key, val in defaults.items():
+                if getattr(instance, key, None) is None and val is not None:
+                    setattr(instance, key, val)
+        return instance
+    params = {**lookup, **(defaults or {})}
+    instance = model(**params)
+    db.session.add(instance)
+    db.session.flush()
+    return instance
+
+
 def seed_vehiculos():
     """Puebla marcas, tipos de vehículo, tipos de motor, modelos y compatibilidad."""
-    if Marca.query.first() is not None:
-        print("El catálogo de vehículos y motores ya existe. Omitiendo seed.")
-        return
-
     marcas_data = [
+        {"nombre": "Renault", "pais_origen": "Francia"},
+        {"nombre": "Volkswagen", "pais_origen": "Alemania"},
         {"nombre": "Toyota", "pais_origen": "Japón"},
         {"nombre": "Chevrolet", "pais_origen": "Estados Unidos"},
         {"nombre": "Ford", "pais_origen": "Estados Unidos"},
@@ -753,12 +767,32 @@ def seed_vehiculos():
     ]
     marcas = {}
     for item in marcas_data:
-        marca = Marca(**item)
-        db.session.add(marca)
-        db.session.flush()
+        marca = _get_or_create(
+            Marca,
+            {"nombre": item["nombre"]},
+            {"pais_origen": item["pais_origen"]},
+        )
         marcas[marca.nombre] = marca
 
     tipos_vehiculo_data = [
+        {
+            "nombre": "Auto Familiar",
+            "slug": "familiar",
+            "descripcion": (
+                "Automóvil práctico de uso familiar o hatchback urbano de concesionario."
+            ),
+            "ejes_tipicos": 2,
+            "icono": "fa-car-side",
+        },
+        {
+            "nombre": "Auto Deportivo",
+            "slug": "deportivo",
+            "descripcion": (
+                "Automóvil coupé o compacto deportivo de alto desempeño y aerodinámica."
+            ),
+            "ejes_tipicos": 2,
+            "icono": "fa-gauge-high",
+        },
         {
             "nombre": "Coche / Sedán",
             "slug": "coche",
@@ -808,12 +842,30 @@ def seed_vehiculos():
     ]
     tipos_vehiculo = {}
     for item in tipos_vehiculo_data:
-        tv = TipoVehiculo(**item)
-        db.session.add(tv)
-        db.session.flush()
+        tv = _get_or_create(
+            TipoVehiculo,
+            {"slug": item["slug"]},
+            {
+                "nombre": item["nombre"],
+                "descripcion": item["descripcion"],
+                "ejes_tipicos": item["ejes_tipicos"],
+                "icono": item["icono"],
+            },
+        )
         tipos_vehiculo[tv.slug] = tv
 
     tipos_motor_data = [
+        {
+            "nombre": "Carburador 4 Cilindros (1.3L Clásico)",
+            "codigo": "carburador-l4",
+            "combustible": "Gasolina",
+            "arquitectura": "4 cilindros en línea OHV a carburador",
+            "cilindrada_tipica": "1.1L - 1.4L",
+            "descripcion": (
+                "Motor clásico de 4 pistones aspirado con carburador y "
+                "distribuidor mecánico."
+            ),
+        },
         {
             "nombre": "Gasolina 4 Cilindros en Línea",
             "codigo": "gasolina-l4",
@@ -877,24 +929,74 @@ def seed_vehiculos():
     ]
     tipos_motor = {}
     for item in tipos_motor_data:
-        tm = TipoMotor(**item)
-        db.session.add(tm)
-        db.session.flush()
+        tm = _get_or_create(
+            TipoMotor,
+            {"codigo": item["codigo"]},
+            {
+                "nombre": item["nombre"],
+                "combustible": item["combustible"],
+                "arquitectura": item["arquitectura"],
+                "cilindrada_tipica": item["cilindrada_tipica"],
+                "descripcion": item["descripcion"],
+            },
+        )
         tipos_motor[tm.codigo] = tm
 
     modelos_data = [
+        {
+            "nombre": "Renault 4 GTL (Clásico)",
+            "anio_inicio": 1978,
+            "anio_fin": 1992,
+            "marca": "Renault",
+            "tipo_vehiculo": "familiar",
+            "tipo_motor": "carburador-l4",
+            "cilindraje": "1.300 cc",
+            "potencia_hp": 45,
+            "torque_nm": 90,
+            "alimentacion": "Carburador Solex 32",
+            "epoca": "clasico",
+            "preset_3d": "renault4",
+            "color_fabrica": "#90bede",
+            "descripcion": (
+                "Icónico familiar clásico azul cielo con motor 4 cilindros de "
+                "1.300 cc a carburador, fácil mantenimiento y gran altura libre."
+            ),
+        },
+        {
+            "nombre": "New Beetle Turbo",
+            "anio_inicio": 2012,
+            "anio_fin": 2019,
+            "marca": "Volkswagen",
+            "tipo_vehiculo": "deportivo",
+            "tipo_motor": "gasolina-l4",
+            "cilindraje": "2.0L TSI",
+            "potencia_hp": 200,
+            "torque_nm": 280,
+            "alimentacion": "Inyección Directa Turbo TSI",
+            "epoca": "moderno",
+            "preset_3d": "beetle",
+            "color_fabrica": "#f1f5f9",
+            "descripcion": (
+                "Coupé compacto moderno de silueta curva emblemática, arcos "
+                "pronunciados, faros bi-xenón redondos y motor 4 cilindros turbo."
+            ),
+        },
         {
             "nombre": "Corolla",
             "anio_inicio": 2020,
             "anio_fin": 2026,
             "marca": "Toyota",
-            "tipo_vehiculo": "coche",
+            "tipo_vehiculo": "familiar",
             "tipo_motor": "gasolina-l4",
             "cilindraje": "1.8L",
             "potencia_hp": 138,
             "torque_nm": 173,
+            "alimentacion": "Inyección Electrónica Multipunto",
+            "epoca": "moderno",
+            "preset_3d": "familiar",
+            "color_fabrica": "#94a3b8",
             "descripcion": (
-                "Sedán compacto de referencia con motor 4 en línea de distribución DOHC."
+                "Sedán familiar moderno con motor 4 en línea de distribución DOHC."
             ),
         },
         {
@@ -907,6 +1009,10 @@ def seed_vehiculos():
             "cilindraje": "1.8L HEV",
             "potencia_hp": 122,
             "torque_nm": 142,
+            "alimentacion": "Inyección Híbrida Atkinson",
+            "epoca": "moderno",
+            "preset_3d": "familiar",
+            "color_fabrica": "#1d4ed8",
             "descripcion": (
                 "Sedán híbrido autorrecargable con motor térmico Atkinson e inversor."
             ),
@@ -921,6 +1027,10 @@ def seed_vehiculos():
             "cilindraje": "2.8L Turbo",
             "potencia_hp": 201,
             "torque_nm": 500,
+            "alimentacion": "Common Rail Turbodiésel",
+            "epoca": "moderno",
+            "preset_3d": "camioneta",
+            "color_fabrica": "#c81e1e",
             "descripcion": (
                 "Pickup de trabajo pesado 4x4 con chasis de largueros y motor turbodiésel."
             ),
@@ -935,6 +1045,10 @@ def seed_vehiculos():
             "cilindraje": "1.0L Turbo",
             "potencia_hp": 116,
             "torque_nm": 160,
+            "alimentacion": "Inyección Directa Turbo",
+            "epoca": "moderno",
+            "preset_3d": "deportivo",
+            "color_fabrica": "#ea580c",
             "descripcion": (
                 "Sedán urbano turboalimentado con encendido electrónico independiente."
             ),
@@ -949,6 +1063,10 @@ def seed_vehiculos():
             "cilindraje": "Dual Motor AWD",
             "potencia_hp": 340,
             "torque_nm": 440,
+            "alimentacion": "Inversor Eléctrico 400V",
+            "epoca": "moderno",
+            "preset_3d": "suv",
+            "color_fabrica": "#2563eb",
             "descripcion": "SUV eléctrico sobre plataforma Ultium con frenado regenerativo.",
         },
         {
@@ -961,6 +1079,10 @@ def seed_vehiculos():
             "cilindraje": "3.5L EcoBoost V6",
             "potencia_hp": 400,
             "torque_nm": 678,
+            "alimentacion": "Inyección Directa Biturbo",
+            "epoca": "moderno",
+            "preset_3d": "camioneta",
+            "color_fabrica": "#111827",
             "descripcion": "Pickup full-size biturbo de alta capacidad de carga y arrastre.",
         },
         {
@@ -973,6 +1095,10 @@ def seed_vehiculos():
             "cilindraje": "12.0L OM 457",
             "potencia_hp": 354,
             "torque_nm": 1600,
+            "alimentacion": "Inyección Electrónica Unidad-Bomba",
+            "epoca": "moderno",
+            "preset_3d": "bus",
+            "color_fabrica": "#e2e8f0",
             "descripcion": (
                 "Chasis para autobús intermunicipal con suspensión neumática y freno de servicio."
             ),
@@ -987,6 +1113,10 @@ def seed_vehiculos():
             "cilindraje": "12.9L PACCAR MX-13",
             "potencia_hp": 455,
             "torque_nm": 2240,
+            "alimentacion": "Common Rail Alta Presión",
+            "epoca": "moderno",
+            "preset_3d": "trailer",
+            "color_fabrica": "#c81e1e",
             "descripcion": (
                 "Tractocamión aerodinámico clase 8 para transporte de carga pesada."
             ),
@@ -1001,6 +1131,10 @@ def seed_vehiculos():
             "cilindraje": "16.1L D16K",
             "potencia_hp": 750,
             "torque_nm": 3550,
+            "alimentacion": "Common Rail Heavy-Duty",
+            "epoca": "moderno",
+            "preset_3d": "trailer",
+            "color_fabrica": "#1d4ed8",
             "descripcion": (
                 "Tractocamión de ultra alto torque con tren motriz I-Shift reforzado."
             ),
@@ -1009,24 +1143,74 @@ def seed_vehiculos():
 
     modelos = {}
     for item in modelos_data:
-        modelo = ModeloVehiculo(
-            nombre=item["nombre"],
-            anio_inicio=item["anio_inicio"],
-            anio_fin=item["anio_fin"],
-            marca_id=marcas[item["marca"]].id,
-            tipo_vehiculo_id=tipos_vehiculo[item["tipo_vehiculo"]].id,
-            tipo_motor_id=tipos_motor[item["tipo_motor"]].id,
-            cilindraje=item["cilindraje"],
-            potencia_hp=item["potencia_hp"],
-            torque_nm=item["torque_nm"],
-            descripcion=item["descripcion"],
+        modelo = _get_or_create(
+            ModeloVehiculo,
+            {
+                "marca_id": marcas[item["marca"]].id,
+                "nombre": item["nombre"],
+                "tipo_motor_id": tipos_motor[item["tipo_motor"]].id,
+            },
+            {
+                "anio_inicio": item["anio_inicio"],
+                "anio_fin": item["anio_fin"],
+                "tipo_vehiculo_id": tipos_vehiculo[item["tipo_vehiculo"]].id,
+                "cilindraje": item["cilindraje"],
+                "potencia_hp": item["potencia_hp"],
+                "torque_nm": item["torque_nm"],
+                "alimentacion": item.get("alimentacion"),
+                "epoca": item.get("epoca"),
+                "preset_3d": item.get("preset_3d"),
+                "color_fabrica": item.get("color_fabrica"),
+                "descripcion": item["descripcion"],
+            },
         )
-        db.session.add(modelo)
-        db.session.flush()
         modelos[modelo.nombre] = modelo
 
     piezas_por_nombre = {p.nombre: p for p in Pieza.query.all()}
     compatibilidades_data = [
+        ("Pistón", "Renault 4 GTL (Clásico)", "Bloque 1.3L", "Pistón 73 mm 9.5:1"),
+        (
+            "Bujía de Encendido",
+            "Renault 4 GTL (Clásico)",
+            "Culata OHV",
+            "Bujía rosca corta encendido por platino",
+        ),
+        (
+            "Alternador",
+            "Renault 4 GTL (Clásico)",
+            "Soporte lateral",
+            "Alternador clásico 12V 50A",
+        ),
+        (
+            "Amortiguador",
+            "Renault 4 GTL (Clásico)",
+            "Barras de torsión",
+            "Amortiguador hidráulico largo recorrido",
+        ),
+        (
+            "Pistón",
+            "New Beetle Turbo",
+            "Bloque 2.0 TSI",
+            "Pistón forjado baja fricción",
+        ),
+        (
+            "Bujía de Encendido",
+            "New Beetle Turbo",
+            "Culata DOHC",
+            "Bujía de iridio alta temperatura",
+        ),
+        (
+            "Disco de Freno",
+            "New Beetle Turbo",
+            "Eje delantero",
+            "Disco ventilado 312 mm",
+        ),
+        (
+            "Correa de Distribución",
+            "New Beetle Turbo",
+            "Distribución",
+            "Kit sincronización DOHC",
+        ),
         ("Pistón", "Corolla", "Cámara de combustión", "Pistón ligero 80.5 mm"),
         (
             "Bujía de Encendido",
@@ -1109,13 +1293,10 @@ def seed_vehiculos():
         pieza = piezas_por_nombre.get(pieza_nombre)
         modelo = modelos.get(modelo_nombre)
         if pieza and modelo:
-            db.session.add(
-                CompatibilidadPieza(
-                    pieza_id=pieza.id,
-                    modelo_vehiculo_id=modelo.id,
-                    posicion=posicion,
-                    notas=notas,
-                )
+            _get_or_create(
+                CompatibilidadPieza,
+                {"pieza_id": pieza.id, "modelo_vehiculo_id": modelo.id},
+                {"posicion": posicion, "notas": notas},
             )
 
     db.session.commit()

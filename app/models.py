@@ -315,6 +315,10 @@ class ModeloVehiculo(db.Model):
     cilindraje = db.Column(db.String(50), nullable=True)
     potencia_hp = db.Column(db.Integer, nullable=True)
     torque_nm = db.Column(db.Integer, nullable=True)
+    alimentacion = db.Column(db.String(80), nullable=True)
+    epoca = db.Column(db.String(30), nullable=True)
+    preset_3d = db.Column(db.String(60), nullable=True)
+    color_fabrica = db.Column(db.String(30), nullable=True)
     descripcion = db.Column(db.Text, nullable=True)
     imagen_url = db.Column(db.String(500), nullable=True)
     modelo_3d_url = db.Column(db.String(500), nullable=True)
@@ -326,6 +330,14 @@ class ModeloVehiculo(db.Model):
         lazy="dynamic",
         cascade="all, delete-orphan",
     )
+
+    def _inferir_epoca(self):
+        if self.epoca:
+            return self.epoca
+        ref_year = self.anio_fin or self.anio_inicio
+        if ref_year is not None and ref_year < 2000:
+            return "clasico"
+        return "moderno"
 
     def to_dict(self, incluir_piezas=False):
         datos = {
@@ -349,6 +361,10 @@ class ModeloVehiculo(db.Model):
             "cilindraje": self.cilindraje,
             "potencia_hp": self.potencia_hp,
             "torque_nm": self.torque_nm,
+            "alimentacion": self.alimentacion,
+            "epoca": self._inferir_epoca(),
+            "preset_3d": self.preset_3d,
+            "color_fabrica": self.color_fabrica,
             "descripcion": self.descripcion,
             "imagen_url": self.imagen_url,
             "modelo_3d_url": self.modelo_3d_url,

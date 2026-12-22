@@ -1,34 +1,57 @@
 """
 Pruebas unitarias para el módulo de Marcas, Tipos de Vehículo,
-Tipos de Motor, Modelos de Vehículo y Compatibilidad de Piezas.
+Tipos de Motor, Modelos de Vehículo (clásicos y modernos) y Compatibilidad.
 """
 
 from app.seed import seed_database
 
 
 def test_listar_catalogos_vehiculos_y_motores(client):
-    """Verifica marcas, tipos de vehículo y tipos de motor sembrados."""
+    """Verifica marcas (incl. Renault/VW), tipos de vehículo y tipos de motor."""
     marcas = client.get("/api/marcas").get_json()
     tipos_vehiculo = client.get("/api/tipos-vehiculo").get_json()
     tipos_motor = client.get("/api/tipos-motor").get_json()
 
-    assert len(marcas) == 6
-    assert len(tipos_vehiculo) == 6
-    assert len(tipos_motor) == 6
+    assert len(marcas) == 8
+    assert len(tipos_vehiculo) == 8
+    assert len(tipos_motor) == 7
+
+    nombres_marcas = {m["nombre"] for m in marcas}
+    assert {"Renault", "Volkswagen", "Toyota"}.issubset(nombres_marcas)
 
     slugs = {t["slug"] for t in tipos_vehiculo}
-    assert {"coche", "camioneta", "bus", "trailer"}.issubset(slugs)
+    assert {"familiar", "deportivo", "camioneta", "bus", "trailer"}.issubset(slugs)
 
     codigos = {m["codigo"] for m in tipos_motor}
-    assert {"gasolina-l4", "diesel-turbo", "diesel-heavy", "electrico"}.issubset(
-        codigos
-    )
+    assert {
+        "carburador-l4",
+        "gasolina-l4",
+        "diesel-turbo",
+        "diesel-heavy",
+        "electrico",
+    }.issubset(codigos)
 
 
 def test_listar_filtrar_y_detalle_vehiculos(client):
-    """Verifica filtros y detalle con piezas compatibles en /api/vehiculos."""
+    """Verifica filtros por tipo, época (clásico/moderno) y búsqueda en /api/vehiculos."""
     todos = client.get("/api/vehiculos").get_json()
-    assert len(todos) == 9
+    assert len(todos) == 11
+
+    clasicos = client.get("/api/vehiculos?epoca=clasico").get_json()
+    assert len(clasicos) == 1
+    r4 = clasicos[0]
+    assert r4["marca_nombre"] == "Renault"
+    assert "Renault 4" in r4["nombre"]
+    assert r4["cilindraje"] == "1.300 cc"
+    assert r4["alimentacion"] == "Carburador Solex 32"
+    assert r4["preset_3d"] == "renault4"
+
+    modernos = client.get("/api/vehiculos?epoca=moderno").get_json()
+    assert len(modernos) == 10
+    assert any(
+        v["marca_nombre"] == "Volkswagen" and v["preset_3d"] == "beetle"
+        for v in modernos
+    )
 
     tipos = client.get("/api/tipos-vehiculo").get_json()
     trailer = next(t for t in tipos if t["slug"] == "trailer")
@@ -91,15 +114,21 @@ def test_crud_vehiculos_y_compatibilidad(client):
         "/api/vehiculos",
         json={
             "nombre": "R450",
+            "anio_inicio": 1995,
             "marca_id": marca_id,
             "tipo_vehiculo_id": tipo_data["id"],
             "tipo_motor_id": motor_id,
             "potencia_hp": 450,
             "torque_nm": 2350,
+            "alimentacion": "Inyección Diésel",
+            "preset_3d": "trailer",
         },
     )
     assert res_veh.status_code == 201
-    veh_id = res_veh.get_json()["id"]
+    veh_data = res_veh.get_json()
+    veh_id = veh_data["id"]
+    assert veh_data["epoca"] == "clasico"
+    assert veh_data["preset_3d"] == "trailer"
 
     res_put = client.put(
         f"/api/vehiculos/{veh_id}",
@@ -129,5 +158,5 @@ def test_seed_vehiculos_es_idempotente(test_app):
     with test_app.app_context():
         seed_database()
         client = test_app.test_client()
-        assert len(client.get("/api/marcas").get_json()) == 6
-        assert len(client.get("/api/vehiculos").get_json()) == 9
+        assert len(client.get("/api/marcas").get_json()) == 8
+        assert len(client.get("/api/vehiculos").get_json()) == 11
